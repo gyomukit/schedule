@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>配信予定表メーカー(週間スケジュール画像)</title>
+<meta name="description" content="1週間の配信予定を入れると、X に載せる予定表の画像と投稿文を作ります。背景画像も使えます。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #1d1d1f; --sub: #5f6168; --line: #e3e3e8; --bg: #fafafa; --panel: #fff; --accent: #d6336c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: var(--bg); line-height: 1.6;
+    font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums; }
+  header { max-width: 1200px; margin: 0 auto; padding: 32px 20px 8px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  header p { margin: 0; color: var(--sub); font-size: 14px; }
+  main { max-width: 1200px; margin: 0 auto; padding: 16px 20px 24px; display: grid; grid-template-columns: 460px 1fr; gap: 28px; align-items: start; }
+  main > * { min-width: 0; }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+  h2 { font-size: 15px; margin: 18px 0 8px; }
+  h2:first-child { margin-top: 0; }
+  input[type=text], input[type=date], select {
+    font: inherit; font-size: 14px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); width: 100%;
+  }
+  input:focus, select:focus, textarea:focus { outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); border-color: var(--accent); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+  .field span { display: block; font-size: 12px; color: var(--sub); margin-bottom: 2px; }
+  .week { display: flex; gap: 8px; align-items: end; }
+  .week .field { flex: 1; }
+  .days { display: grid; grid-template-columns: 64px 40px 72px 92px 1fr; gap: 6px 6px; align-items: center; font-size: 14px; }
+  .days .head { font-size: 12px; color: var(--sub); }
+  .days .d { white-space: nowrap; }
+  .days .d b { font-weight: 600; }
+  .days input[type=checkbox] { justify-self: center; }
+  .days .off input[type=text] { opacity: .4; }
+  button { font: inherit; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; padding: 7px 14px;
+    cursor: pointer; border: 1px solid var(--line); background: var(--panel); color: var(--ink); white-space: nowrap; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button svg { width: 16px; height: 16px; }
+  .preview { position: sticky; top: 16px; }
+  canvas { width: 100%; height: auto; display: block; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06); }
+  .bar { display: flex; gap: 8px; justify-content: space-between; align-items: center; margin: 12px 0 0; flex-wrap: wrap; }
+  .bar .left { display: flex; gap: 8px; }
+  textarea { width: 100%; min-height: 220px; font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #f4f4f6; resize: vertical; }
+  .file { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+  .file input { font-size: 13px; max-width: 100%; }
+  .hint { color: var(--sub); font-size: 12px; }
+  .more { max-width: 1200px; margin: 0 auto; padding: 8px 20px 48px; font-size: 14px; color: var(--sub); }
+  .more h2 { color: var(--ink); }
+  .more a { color: var(--accent); font-weight: 600; }
+  footer { text-align: center; color: var(--sub); font-size: 12px; padding: 0 20px 32px; }
+  footer a { color: inherit; }
+</style>
+</head>
+<body>
+<header>
+  <h1>配信予定表メーカー</h1>
+  <p>1週間の予定を入れると、X に載せる画像と投稿文ができます。</p>
+</header>
+
+<main>
+  <div>
+    <h2>週</h2>
+    <div class="week">
+      <label class="field"><span>始まりの日</span><input type="date" id="start"></label>
+      <button type="button" id="thisWeek">今週</button>
+      <button type="button" id="nextWeek">来週</button>
+    </div>
+
+    <h2>予定</h2>
+    <div class="days" id="days">
+      <span class="head">日付</span><span class="head">休み</span><span class="head">時間</span><span class="head">種類</span><span class="head">内容</span>
+    </div>
+    <datalist id="kinds">
+      <option value="歌枠"><option value="雑談"><option value="ゲーム"><option value="コラボ"><option value="企画"><option value="ASMR"><option value="作業"><option value="凸待ち"><option value="告知">
+    </datalist>
+
+    <h2>見た目</h2>
+    <div class="grid2">
+      <label class="field"><span>見出し</span><input type="text" id="heading" value="今週の配信予定"></label>
+      <label class="field"><span>名前</span><input type="text" id="name" placeholder="チャンネル名など"></label>
+      <label class="field"><span>色</span>
+        <select id="theme">
+          <option value="shiro">白</option><option value="yoru">夜</option><option value="sora">空</option>
+          <option value="wakaba">若葉</option><option value="sakura">桜</option><option value="kogane">黄金</option>
+        </select></label>
+      <label class="field"><span>差し色</span><input type="color" id="accent" value="#d6336c" style="width:100%;height:34px;border:1px solid var(--line);border-radius:6px;background:#fff;padding:2px"></label>
+      <label class="field"><span>書体</span>
+        <select id="font"><option value="maru">丸ゴシック</option><option value="goth">ゴシック</option></select></label>
+      <label class="field"><span>大きさ</span>
+        <select id="size"><option value="wide">横長 1920×1080</option><option value="tall">縦長 1080×1350</option></select></label>
+    </div>
+    <div style="margin-top:10px">
+      <span class="hint">背景の画像(任意)</span>
+      <div class="file">
+        <input type="file" id="bgfile" accept="image/*">
+        <button type="button" id="bgclear">外す</button>
+      </div>
+      <label class="field" style="margin-top:6px"><span>画像の上にかける色の濃さ</span><input type="range" id="dim" min="0" max="95" value="70" style="width:100%"></label>
+    </div>
+  </div>
+
+  <div class="preview">
+    <canvas id="cv" width="1920" height="1080"></canvas>
+    <div class="bar">
+      <span class="hint">画像は手元で作っているので、どこにも送られません</span>
+      <button type="button" class="primary" id="save">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+        <span>画像を保存</span>
+      </button>
+    </div>
+    <h2 style="margin-top:22px">投稿文</h2>
+    <label class="field"><span>ハッシュタグ</span><input type="text" id="tag" placeholder="#配信予定"></label>
+    <textarea id="post" readonly style="margin-top:8px"></textarea>
+    <div class="bar">
+      <span></span>
+      <button type="button" id="copy">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+        <span>コピー</span>
+      </button>
+    </div>
+  </div>
+</main>
+
+<div class="more">
+  <h2>ほかのツール</h2>
+  <p><a href="https://gyomukit.github.io/setlist/">歌枠セトリ タイムスタンプ整形</a> セトリを概要欄用に並べ直します。</p>
+</div>
+<footer><a href="https://gyomukit.github.io/">gyomukit</a></footer>
+
+<script src="schedule.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var KEY = "schedule-tool-v1";
+  var THEMES = {
+    shiro:  { bg: "#ffffff", ink: "#202124", accent: "#d6336c" },
+    yoru:   { bg: "#15171c", ink: "#f2f2f4", accent: "#ffb703" },
+    sora:   { bg: "#e9f3fb", ink: "#17293a", accent: "#2b7bb9" },
+    wakaba: { bg: "#eef5ea", ink: "#1f2d1c", accent: "#4f8a3c" },
+    sakura: { bg: "#fcf0f2", ink: "#3a2228", accent: "#d65d7a" },
+    kogane: { bg: "#fbf4e4", ink: "#2e2616", accent: "#b7791f" }
+  };
+  var FONTS = { maru: '"Zen Maru Gothic"', goth: '"Noto Sans JP"' };
+  var bgImg = null;
+
+  // 7日ぶんの入力欄
+  var daysEl = $("days");
+  for (var i = 0; i < 7; i++) {
+    daysEl.insertAdjacentHTML("beforeend",
+      '<span class="d" id="d' + i + '"></span>' +
+      '<input type="checkbox" id="off' + i + '" aria-label="休み">' +
+      '<input type="text" id="time' + i + '" placeholder="21:00" inputmode="numeric">' +
+      '<input type="text" id="kind' + i + '" list="kinds" placeholder="歌枠">' +
+      '<input type="text" id="title' + i + '" placeholder="内容">');
+  }
+
+  function state() {
+    var rows = [];
+    for (var i = 0; i < 7; i++) rows.push({ off: $("off" + i).checked, time: $("time" + i).value, kind: $("kind" + i).value.trim(), title: $("title" + i).value.trim() });
+    return { start: $("start").value, rows: rows, heading: $("heading").value, name: $("name").value, theme: $("theme").value,
+      accent: $("accent").value, font: $("font").value, size: $("size").value, dim: $("dim").value, tag: $("tag").value };
+  }
+
+  function restore(s) {
+    if (!s) return;
+    ["start", "heading", "name", "theme", "accent", "font", "size", "dim", "tag"].forEach(function (k) { if (s[k] !== undefined) $(k).value = s[k]; });
+    (s.rows || []).forEach(function (r, i) {
+      if (i > 6) return;
+      $("off" + i).checked = !!r.off; $("time" + i).value = r.time || ""; $("kind" + i).value = r.kind || ""; $("title" + i).value = r.title || "";
+    });
+  }
+
+  function setWeek(offset) {
+    var d = Schedule.weekStart(new Date(), 1);
+    d.setDate(d.getDate() + offset * 7);
+    $("start").value = Schedule.iso(d);
+  }
+
+  function fit(ctx, text, maxW) {
+    if (ctx.measureText(text).width <= maxW) return text;
+    var s = text;
+    while (s.length > 1 && ctx.measureText(s + "…").width > maxW) s = s.slice(0, -1);
+    return s + "…";
+  }
+
+  function wrap(ctx, text, maxW, maxLines) {
+    var lines = [], cur = "";
+    for (var i = 0; i < text.length; i++) {
+      var next = cur + text[i];
+      if (ctx.measureText(next).width > maxW && cur) { lines.push(cur); cur = text[i]; } else cur = next;
+    }
+    if (cur) lines.push(cur);
+    if (lines.length > maxLines) { lines = lines.slice(0, maxLines); lines[maxLines - 1] = fit(ctx, lines[maxLines - 1] + "…", maxW); }
+    return lines;
+  }
+
+  function alpha(hex, a) {
+    var n = parseInt(hex.slice(1), 16);
+    return "rgba(" + (n >> 16 & 255) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + a + ")";
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  function draw(s) {
+    var cv = $("cv"), ctx = cv.getContext("2d");
+    var wide = s.size !== "tall";
+    var W = wide ? 1920 : 1080, H = wide ? 1080 : 1350;
+    if (cv.width !== W) cv.width = W;
+    if (cv.height !== H) cv.height = H;
+    var th = THEMES[s.theme] || THEMES.shiro;
+    var ink = th.ink, bg = th.bg, ac = s.accent || th.accent, F = FONTS[s.font] || FONTS.maru;
+    var start = Schedule.parseDate(s.start) || Schedule.weekStart(new Date(), 1);
+    var ds = Schedule.days(start);
+
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    if (bgImg) {
+      var r = Math.max(W / bgImg.width, H / bgImg.height);
+      var iw = bgImg.width * r, ih = bgImg.height * r;
+      ctx.drawImage(bgImg, (W - iw) / 2, (H - ih) / 2, iw, ih);
+      ctx.fillStyle = alpha(bg, s.dim / 100); ctx.fillRect(0, 0, W, H);
+    }
+    ctx.textBaseline = "alphabetic";
+
+    // 見出し・期間・名前
+    var hx, hy, hw, rowsTop, rowsBottom, rx, rw;
+    if (wide) { hx = 110; hy = 170; hw = 560; rx = 760; rw = W - rx - 110; rowsTop = 100; rowsBottom = H - 100; }
+    else { hx = 80; hy = 150; hw = W - 160; rx = 80; rw = W - 160; rowsTop = 370; rowsBottom = H - 70; }
+
+    ctx.fillStyle = ac; ctx.fillRect(hx, hy - 110, 56, 8);
+    // 1行に入るまで小さくし、それでも入らなければ 2行にする
+    var htext = s.heading || "今週の配信予定", hsize = wide ? 84 : 80;
+    ctx.font = "700 " + hsize + "px " + F;
+    while (hsize > 60 && ctx.measureText(htext).width > hw) { hsize -= 2; ctx.font = "700 " + hsize + "px " + F; }
+    ctx.fillStyle = ink;
+    var hl = wrap(ctx, htext, hw, 2), lh = Math.round(hsize * 1.25);
+    hl.forEach(function (l, i) { ctx.fillText(l, hx, hy + i * lh); });
+    var after = hy + (hl.length - 1) * lh;
+    ctx.fillStyle = ac; ctx.font = "700 " + (wide ? 48 : 44) + "px " + F;
+    ctx.fillText(Schedule.range(start), hx, after + (wide ? 84 : 76));
+    if (s.name) {
+      ctx.fillStyle = ink; ctx.font = "500 " + (wide ? 40 : 36) + "px " + F;
+      if (wide) ctx.fillText(fit(ctx, s.name, hw), hx, H - 110);
+      else ctx.fillText(fit(ctx, s.name, hw), hx, after + 140);
+    }
+
+    // 7日の行
+    var rh = (rowsBottom - rowsTop) / 7;
+    var cDay = rx, cTime = rx + (wide ? 210 : 200), cBody = rx + (wide ? 390 : 360);
+    for (var i = 0; i < 7; i++) {
+      var y = rowsTop + rh * i, mid = y + rh / 2;
+      var r = s.rows[i] || {}, d = ds[i];
+      var off = r.off || (!r.time && !r.title && !r.kind);
+      if (i > 0) { ctx.fillStyle = alpha(ink, .14); ctx.fillRect(rx, y, rw, 2); }
+      ctx.globalAlpha = off ? .45 : 1;
+      ctx.fillStyle = ink; ctx.font = "700 " + (wide ? 50 : 48) + "px " + F;
+      ctx.fillText(d.md, cDay, mid + 17);
+      var mdw = ctx.measureText(d.md).width;
+      ctx.fillStyle = (d.dow === 0 || d.dow === 6) ? ac : alpha(ink, .7);
+      ctx.font = "700 " + (wide ? 30 : 28) + "px " + F;
+      ctx.fillText(d.wd, cDay + mdw + 10, mid + 16);
+      if (off) {
+        ctx.fillStyle = ink; ctx.font = "500 " + (wide ? 38 : 36) + "px " + F;
+        ctx.fillText("おやすみ", cTime, mid + 13);
+        ctx.globalAlpha = 1;
+        continue;
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = ink; ctx.font = "700 " + (wide ? 50 : 46) + "px " + F;
+      ctx.fillText(fit(ctx, Schedule.normTime(r.time) || "未定", cBody - cTime - 20), cTime, mid + 17);
+      var x = cBody;
+      if (r.kind) {
+        ctx.font = "700 " + (wide ? 30 : 28) + "px " + F;
+        var kw = Math.min(ctx.measureText(r.kind).width + 32, 260), kh = wide ? 52 : 50;
+        ctx.fillStyle = ac; roundRect(ctx, x, mid - kh / 2, kw, kh, 8); ctx.fill();
+        ctx.fillStyle = bg; ctx.fillText(fit(ctx, r.kind, kw - 32), x + 16, mid + 10);
+        x += kw + 20;
+      }
+      ctx.fillStyle = ink; ctx.font = "500 " + (wide ? 40 : 36) + "px " + F;
+      ctx.fillText(fit(ctx, r.title || "", rx + rw - x), x, mid + 14);
+    }
+  }
+
+  function render() {
+    var s = state();
+    draw(s);
+    var start = Schedule.parseDate(s.start) || Schedule.weekStart(new Date(), 1);
+    $("post").value = Schedule.postText({ start: start, rows: s.rows, heading: s.heading, tag: s.tag });
+    for (var i = 0; i < 7; i++) {
+      var d = Schedule.days(start)[i];
+      $("d" + i).innerHTML = "<b>" + d.md + "</b> " + d.wd;
+      var off = $("off" + i).checked;
+      ["time", "kind", "title"].forEach(function (k) { $(k + i).style.opacity = off ? .4 : 1; });
+    }
+    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
+    ensureFonts(s);
+  }
+
+  // Google Fonts は文字ごとに分けて配られるので、描く文字を渡して読み込ませてから描き直す
+  function ensureFonts(s) {
+    if (!document.fonts) return;
+    var text = [s.heading, s.name, "0123456789/:- …おやすみ未定日月火水木金土"].concat(s.rows.map(function (r) { return r.kind + r.title + r.time; })).join("");
+    var fam = FONTS[s.font] || FONTS.maru;
+    Promise.all([document.fonts.load("700 40px " + fam, text), document.fonts.load("500 40px " + fam, text)])
+      .then(function () { draw(state()); }, function () {});
+  }
+
+  try { restore(JSON.parse(localStorage.getItem(KEY) || "null")); } catch (e) {}
+  if (!$("start").value) setWeek(0);
+  if (location.hash === "#sample") {
+    restore({ heading: "今週の配信予定", name: "青野ミナト", tag: "#配信予定", rows: [
+      { time: "21", kind: "歌枠", title: "冬の歌しばり" }, { off: true }, { time: "22:00", kind: "ゲーム", title: "ホラーゲーム初見プレイ" },
+      { time: "21:00", kind: "雑談", title: "まったり近況報告" }, { off: true }, { time: "20:00", kind: "コラボ", title: "白石かえでさんと歌コラボ" },
+      { time: "13:00", kind: "企画", title: "リスナー参加型クイズ大会" }] });
+  }
+
+  $("theme").addEventListener("change", function () { $("accent").value = (THEMES[$("theme").value] || THEMES.shiro).accent; render(); });
+  document.querySelector("main").addEventListener("input", function (e) { if (e.target.id !== "bgfile") render(); });
+  document.querySelector("main").addEventListener("change", function (e) { if (e.target.id !== "bgfile" && e.target.id !== "theme") render(); });
+  $("thisWeek").addEventListener("click", function () { setWeek(0); render(); });
+  $("nextWeek").addEventListener("click", function () { setWeek(1); render(); });
+  $("bgfile").addEventListener("change", function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    var img = new Image();
+    img.onload = function () { bgImg = img; render(); };
+    img.src = URL.createObjectURL(f);
+  });
+  $("bgclear").addEventListener("click", function () { bgImg = null; $("bgfile").value = ""; render(); });
+  $("save").addEventListener("click", function () {
+    $("cv").toBlob(function (b) {
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(b);
+      a.download = "schedule-" + ($("start").value || "week") + ".png";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    }, "image/png");
+  });
+  $("copy").addEventListener("click", function () {
+    var label = $("copy").querySelector("span");
+    var done = function () { label.textContent = "コピーしました"; setTimeout(function () { label.textContent = "コピー"; }, 1600); };
+    if (navigator.clipboard) navigator.clipboard.writeText($("post").value).then(done, function () { $("post").select(); document.execCommand("copy"); done(); });
+    else { $("post").select(); document.execCommand("copy"); done(); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
