@@ -106,7 +106,11 @@
         <input type="file" id="bgfile" accept="image/*">
         <button type="button" id="bgclear">外す</button>
       </div>
-      <label class="field" style="margin-top:6px"><span>画像の上にかける色の濃さ</span><input type="range" id="dim" min="0" max="95" value="70" style="width:100%"></label>
+      <div class="grid2" style="margin-top:6px">
+        <label class="field"><span>色をかける場所</span>
+          <select id="cover"><option value="all">画像の全体</option><option value="card">文字の下だけ</option></select></label>
+        <label class="field"><span>かける色の濃さ</span><input type="range" id="dim" min="0" max="95" value="70" style="width:100%"></label>
+      </div>
     </div>
   </div>
 
@@ -171,12 +175,12 @@
     var rows = [];
     for (var i = 0; i < 7; i++) rows.push({ off: $("off" + i).checked, time: $("time" + i).value, kind: $("kind" + i).value.trim(), title: $("title" + i).value.trim() });
     return { start: $("start").value, rows: rows, heading: $("heading").value, name: $("name").value, theme: $("theme").value,
-      accent: $("accent").value, font: $("font").value, size: $("size").value, dim: $("dim").value, tag: $("tag").value };
+      accent: $("accent").value, font: $("font").value, size: $("size").value, dim: $("dim").value, cover: $("cover").value, tag: $("tag").value };
   }
 
   function restore(s) {
     if (!s) return;
-    ["start", "heading", "name", "theme", "accent", "font", "size", "dim", "tag"].forEach(function (k) { if (s[k] !== undefined) $(k).value = s[k]; });
+    ["start", "heading", "name", "theme", "accent", "font", "size", "dim", "cover", "tag"].forEach(function (k) { if (s[k] !== undefined) $(k).value = s[k]; });
     (s.rows || []).forEach(function (r, i) {
       if (i > 6) return;
       $("off" + i).checked = !!r.off; $("time" + i).value = r.time || ""; $("kind" + i).value = r.kind || ""; $("title" + i).value = r.title || "";
@@ -234,8 +238,10 @@
       var r = Math.max(W / bgImg.width, H / bgImg.height);
       var iw = bgImg.width * r, ih = bgImg.height * r;
       ctx.drawImage(bgImg, (W - iw) / 2, (H - ih) / 2, iw, ih);
-      ctx.fillStyle = alpha(bg, s.dim / 100); ctx.fillRect(0, 0, W, H);
+      // 「文字の下だけ」のときは、画像全体は薄くかけて、文字の下に板を敷く
+      ctx.fillStyle = alpha(bg, s.cover === "card" ? s.dim / 400 : s.dim / 100); ctx.fillRect(0, 0, W, H);
     }
+    var card = bgImg && s.cover === "card";
     ctx.textBaseline = "alphabetic";
 
     // 見出し・期間・名前
@@ -243,13 +249,24 @@
     if (wide) { hx = 110; hy = 170; hw = 560; rx = 760; rw = W - rx - 110; rowsTop = 100; rowsBottom = H - 100; }
     else { hx = 80; hy = 150; hw = W - 160; rx = 80; rw = W - 160; rowsTop = 370; rowsBottom = H - 70; }
 
-    ctx.fillStyle = ac; ctx.fillRect(hx, hy - 110, 56, 8);
     // 1行に入るまで小さくし、それでも入らなければ 2行にする
     var htext = s.heading || "今週の配信予定", hsize = wide ? 84 : 80;
     ctx.font = "700 " + hsize + "px " + F;
     while (hsize > 60 && ctx.measureText(htext).width > hw) { hsize -= 2; ctx.font = "700 " + hsize + "px " + F; }
-    ctx.fillStyle = ink;
     var hl = wrap(ctx, htext, hw, 2), lh = Math.round(hsize * 1.25);
+    if (card) {
+      var pa = Math.max(s.dim / 100, .6), hb = hy + (hl.length - 1) * lh + (wide ? 120 : (s.name ? 180 : 110));
+      ctx.fillStyle = alpha(bg, pa);
+      roundRect(ctx, hx - 44, hy - 154, hw + 88, hb - hy + 154, 24); ctx.fill();
+      roundRect(ctx, rx - 44, rowsTop - 24, rw + 88, rowsBottom - rowsTop + 48, 24); ctx.fill();
+      if (wide && s.name) {
+        ctx.font = "500 40px " + F;
+        roundRect(ctx, hx - 44, H - 176, Math.min(ctx.measureText(s.name).width, hw) + 88, 100, 24); ctx.fill();
+      }
+    }
+    ctx.fillStyle = ac; ctx.fillRect(hx, hy - 110, 56, 8);
+    ctx.font = "700 " + hsize + "px " + F;
+    ctx.fillStyle = ink;
     hl.forEach(function (l, i) { ctx.fillText(l, hx, hy + i * lh); });
     var after = hy + (hl.length - 1) * lh;
     ctx.fillStyle = ac; ctx.font = "700 " + (wide ? 48 : 44) + "px " + F;
